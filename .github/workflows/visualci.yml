@@ -31,11 +31,13 @@ jobs:
       - name: Install native dependencies
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev libfontconfig-dev
 
-      # With REPLACE=1 the CPU reference renderer overwrites every snapshot whose
-      # render no longer matches, so vello_tests/snapshots holds this commit's
-      # images. Tests that replaced a snapshot fail; that is expected here.
+      # The default force_support_fallback feature builds the scalar CPU
+      # renderer, which makes the reference images. With REPLACE=1 it
+      # overwrites every snapshot whose render no longer matches, so
+      # vello_tests/snapshots holds this commit's images. Tests that replaced
+      # a snapshot fail; that is expected here.
       - name: Render snapshots
-        run: REPLACE=1 cargo test -p vello_tests --no-default-features --profile ci --tests --no-fail-fast || true
+        run: REPLACE=1 cargo test -p vello_tests --profile ci --tests --no-fail-fast || true
 
       - name: Collect images
         run: |
