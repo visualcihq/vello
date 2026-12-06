@@ -1,0 +1,49 @@
+name: VisualCI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  snapshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The reference PNGs are in Git LFS. Restore them from the cache, and
+      # fetch them only when the set changes.
+      - name: Cache LFS objects
+        uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: vello-lfs-${{ hashFiles('vello_tests/snapshots/*.png') }}
+          restore-keys: vello-lfs-
+      - name: Check out snapshots
+        run: |
+          git lfs install --local
+          git -c lfs.url=https://github.com/linebender/vello.git/info/lfs lfs pull --include 'vello_tests/snapshots/*.png'
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99"
+      - uses: Swatinem/rust-cache@v2
+      - name: Install native dependencies
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev libfontconfig-dev
+
+      # With REPLACE=1 the CPU reference renderer overwrites every snapshot whose
+      # render no longer matches, so vello_tests/snapshots holds this commit's
+      # images. Tests that replaced a snapshot fail; that is expected here.
+      - name: Render snapshots
+        run: REPLACE=1 cargo test -p vello_tests --no-default-features --profile ci --tests --no-fail-fast || true
+
+      - name: Collect images
+        run: |
+          mkdir -p visualci-out
+          cp vello_tests/snapshots/*.png visualci-out/
+          ls visualci-out | wc -l
+
+      - uses: DocSpring/visualci/clients/github-action@v0.2.33
+        with:
+          token: ${{ secrets.VISUALCI_TOKEN }}
+          upload: visualci-out
